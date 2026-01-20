@@ -13,7 +13,8 @@ const {
   verifyWithYolo,
   detectFromFile,
   getYoloStats,
-  detectFromDevice
+  detectFromDevice,
+  captureAndDetect
 } = require('../controllers/yolocontroller');
 
 // Configure multer for file uploads
@@ -46,6 +47,9 @@ router.get('/stats', authRequired, getYoloStats);
 // Device detection endpoint (for ESP32 cameras)
 // Uses device authentication via serial number
 router.post('/device-detect', deviceAuth, detectFromDevice);
+
+// Capture frame from ESP32 and run detection (bypasses CORS)
+router.post('/capture-detect', authRequired, captureAndDetect);
 
 module.exports = router;
 

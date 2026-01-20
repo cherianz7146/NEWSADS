@@ -100,7 +100,7 @@ exports.verifyWithYolo = async (req, res) => {
           const newDetection = await Detection.create({
             userId: req.user.id,
             label: detection.name,
-            confidence: confidence,
+            probability: confidence,
             source: 'yolo-api',
             detectedAt: new Date(),
             metadata: {
@@ -245,8 +245,8 @@ exports.detectFromFile = async (req, res) => {
         await Detection.create({
           userId: req.user.id,
           label: detection.name,
-          confidence: detection.confidence,
-          source: 'yolo-file-upload',
+          probability: detection.confidence,
+          source: 'webcam',
           detectedAt: new Date(),
           metadata: {
             bbox: detection.bbox,
@@ -293,6 +293,289 @@ exports.getYoloStats = async (req, res) => {
     res.status(500).json({
       error: 'Failed to get YOLO stats',
       message: error.message
+    });
+  }
+};
+
+/**
+ * Capture frame from ESP32 camera and run YOLO detection
+ * Uses the /capture endpoint for single-frame capture
+ */
+exports.captureAndDetect = async (req, res) => {
+  try {
+    if (!YOLO_ENABLED) {
+      return res.status(503).json({
+        success: false,
+        message: 'YOLO detection is disabled'
+      });
+    }
+
+    const { streamUrl, confidence } = req.body;
+
+    if (!streamUrl) {
+      return res.status(400).json({
+        success: false,
+        message: 'No stream URL provided'
+      });
+    }
+
+    // Build the capture URL - use port 81 for capture (separate from stream on port 80)
+    const baseUrl = streamUrl.replace(/\/$/, '').replace(/:80$/, '');
+    // Extract host and add port 81 for capture
+    const urlParts = new URL(baseUrl.startsWith('http') ? baseUrl : `http://${baseUrl}`);
+    const captureUrl = `http://${urlParts.hostname}:81/capture`;
+    
+    console.log(`📸 Capturing frame from ESP32: ${captureUrl}`);
+
+    try {
+      // Fetch single frame from /capture endpoint
+      const imageResponse = await axios.get(captureUrl, {
+        responseType: 'arraybuffer',
+        timeout: 10000,
+        headers: {
+          'Accept': 'image/jpeg'
+        }
+      });
+
+      const imageData = imageResponse.data;
+      console.log(`✅ Captured frame: ${imageData.length} bytes`);
+
+      // Convert to base64
+      const base64Image = `data:image/jpeg;base64,${Buffer.from(imageData).toString('base64')}`;
+      
+      console.log(`✅ Image ready for YOLO detection`);
+
+      // Send to YOLO API
+      let yoloResult;
+      try {
+        const yoloResponse = await axios.post(
+          `${YOLO_API_URL}/detect/base64`,
+          {
+            image: base64Image,
+            conf: confidence || 0.25  // Lower threshold to catch more animals
+          },
+          {
+            timeout: 30000,
+            headers: { 'Content-Type': 'application/json' }
+          }
+        );
+        yoloResult = yoloResponse.data;
+      } catch (yoloError) {
+        console.error('❌ YOLO API error:', yoloError.message);
+        return res.status(503).json({
+          success: false,
+          message: 'YOLO API is not running. Please start the YOLO service.',
+          error: yoloError.message,
+          hint: 'Run: python ml/yolo_api.py or start_yolo_api.bat'
+        });
+      }
+
+      if (!yoloResult.success) {
+        return res.status(500).json({
+          success: false,
+          message: 'YOLO detection failed',
+          error: yoloResult.error
+        });
+      }
+
+      // Process detections with HIGHER confidence threshold for accuracy
+      // Log ALL detections for debugging
+      if (yoloResult.detections && yoloResult.detections.length > 0) {
+        console.log('📋 All YOLO detections:', yoloResult.detections.map(d => `${d.name}(${d.confidence}%)`).join(', '));
+      }
+      
+      let animalDetections = [];
+      if (yoloResult.detections && yoloResult.detections.length > 0) {
+        // HIGHER confidence thresholds for accurate detection
+        const MIN_CONFIDENCE = {
+          'person': 50,      // Human needs 50%+ confidence
+          'elephant': 35,    // Elephant needs 35%+ 
+          'cat': 35,         // Cat/Tiger needs 35%+
+          'dog': 45,         // Dog needs 45%+ (often misdetected)
+          'bird': 40,
+          'cow': 40,
+          'horse': 40,
+          'bear': 35,
+          'zebra': 35,
+          'giraffe': 35,
+          'sheep': 40,
+          'default': 45      // Other objects need 45%+
+        };
+        
+        // Process each detection
+        for (const d of yoloResult.detections) {
+          const nameLower = (d.name || '').toLowerCase();
+          const conf = d.confidence || 0;
+          
+          // Get minimum confidence for this type
+          const minConf = MIN_CONFIDENCE[nameLower] || MIN_CONFIDENCE['default'];
+          
+          // Skip if below minimum confidence threshold
+          if (conf < minConf) {
+            console.log(`⚠️ Skipping low confidence: ${d.name} (${conf}% < ${minConf}% required)`);
+            continue;
+          }
+          
+          // Map detection names for display
+          let displayName = d.name;
+          let icon = '🔍';
+          
+          if (nameLower === 'person') {
+            displayName = 'Human';
+            icon = '👤';
+          } else if (nameLower === 'cat') {
+            displayName = 'Tiger';  // Map cat to Tiger
+            icon = '🐯';
+          } else if (nameLower === 'elephant') {
+            displayName = 'Elephant';
+            icon = '🐘';
+          } else if (nameLower === 'dog') {
+            displayName = 'Dog';
+            icon = '🐕';
+          } else if (nameLower === 'bird') {
+            displayName = 'Bird';
+            icon = '🐦';
+          } else if (nameLower === 'cow') {
+            displayName = 'Cow';
+            icon = '🐄';
+          } else if (nameLower === 'horse') {
+            displayName = 'Horse';
+            icon = '🐴';
+          } else if (nameLower === 'bear') {
+            displayName = 'Bear';
+            icon = '🐻';
+          } else if (nameLower === 'zebra') {
+            displayName = 'Zebra';
+            icon = '🦓';
+          } else if (nameLower === 'giraffe') {
+            displayName = 'Giraffe';
+            icon = '🦒';
+          } else if (nameLower === 'sheep') {
+            displayName = 'Sheep';
+            icon = '🐑';
+          } else {
+            // Skip unknown/other detections to avoid noise
+            console.log(`⚠️ Skipping non-animal: ${d.name}`);
+            continue;
+          }
+          
+          console.log(`${icon} CONFIRMED: ${displayName} (${conf}%)`);
+          
+          animalDetections.push({
+            name: displayName,
+            confidence: conf,
+            bbox: d.bbox,
+            class_id: d.class_id,
+            originalName: d.name
+          });
+        }
+      }
+      
+      // Keep only the BEST/highest confidence detection
+      if (animalDetections.length > 1) {
+        animalDetections.sort((a, b) => b.confidence - a.confidence);
+        animalDetections = [animalDetections[0]];
+      }
+      
+      console.log(`Found ${animalDetections.length} confirmed detection(s)`);
+
+      for (const detection of animalDetections) {
+        const detectionConfidence = typeof detection.confidence === 'number' 
+          ? detection.confidence 
+          : parseFloat(detection.confidence) || 0;
+        
+        if (detectionConfidence >= 30) {
+          try {
+            const newDetection = await Detection.create({
+              userId: req.user.id,
+              label: detection.name,
+              probability: detectionConfidence,
+              source: 'esp32-capture',
+              detectedAt: new Date(),
+              metadata: {
+                bbox: detection.bbox,
+                class_id: detection.class_id,
+                verification: 'yolo-verified',
+                streamUrl: streamUrl
+              }
+            });
+
+            console.log(`✅ Saved ESP32 capture detection: ${detection.name} (${detectionConfidence}%)`);
+
+            // Create notifications
+            const Notification = require('../models/notification');
+            const User = require('../models/user');
+            
+            const animalType = detection.name.toUpperCase();
+            const confidenceRounded = Math.round(detectionConfidence);
+            const notificationTitle = `🚨 ${animalType} Detected (ESP32 Camera)`;
+            const notificationMessage = `${animalType} detected with ${confidenceRounded}% confidence via ESP32 camera feed.`;
+            
+            await Notification.create({
+              recipientId: req.user.id,
+              senderId: req.user.id,
+              title: notificationTitle,
+              message: notificationMessage,
+              type: 'detection',
+              priority: detectionConfidence >= 80 ? 'critical' : detectionConfidence >= 60 ? 'high' : 'medium',
+              relatedDetectionId: newDetection._id
+            });
+            
+            const admins = await User.find({ role: 'admin' });
+            for (const admin of admins) {
+              if (admin._id.toString() !== req.user.id) {
+                await Notification.create({
+                  recipientId: admin._id,
+                  senderId: req.user.id,
+                  title: notificationTitle,
+                  message: notificationMessage,
+                  type: 'detection',
+                  priority: detectionConfidence >= 80 ? 'critical' : detectionConfidence >= 60 ? 'high' : 'medium',
+                  relatedDetectionId: newDetection._id
+                });
+              }
+            }
+            
+            try {
+              await notifyAnimalDetection(req.user, detection.name, detectionConfidence);
+            } catch (emailError) {
+              console.error('⚠️ Failed to send email notification:', emailError.message);
+            }
+          } catch (notifError) {
+            console.error('❌ Failed to save/notify detection:', notifError);
+          }
+        }
+      }
+
+      // Return ONLY animal detections to frontend (not all YOLO detections)
+      res.json({
+        success: true,
+        source: 'esp32-capture',
+        detections: animalDetections,
+        total_detections: animalDetections.length,
+        animal_detections: animalDetections.length,
+        processing_time: yoloResult.processing_time || 0
+      });
+
+    } catch (captureError) {
+      console.error('❌ Failed to capture frame from ESP32:', captureError.message);
+      const isConnectionError = captureError.code === 'ECONNREFUSED' || captureError.code === 'ETIMEDOUT';
+      return res.status(500).json({
+        success: false,
+        message: isConnectionError 
+          ? 'Cannot connect to ESP32 camera. Ensure it is powered on and connected.'
+          : 'Failed to capture frame from ESP32 camera',
+        error: captureError.message,
+        hint: 'Ensure ESP32-CAM is accessible at http://10.82.225.150:81/capture'
+      });
+    }
+
+  } catch (error) {
+    console.error('Capture and detect error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to capture and detect',
+      error: error.message
     });
   }
 };
@@ -382,8 +665,8 @@ exports.detectFromDevice = async (req, res) => {
           userId: property.managerId._id,
           propertyId: property._id,
           label: detection.name,
-          confidence: detection.confidence,
-          source: `esp32-${device.serialNumber}`,
+          probability: detection.confidence,
+          source: 'esp32-capture',
           detectedAt: new Date(),
           metadata: {
             bbox: detection.bbox,

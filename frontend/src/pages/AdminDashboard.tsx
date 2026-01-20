@@ -51,6 +51,7 @@ const AdminDashboard: React.FC = () => {
   // Detection state
   const streamImgRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
   const [isDetecting, setIsDetecting] = useState(false);
   const [currentDetection, setCurrentDetection] = useState<Detection | null>(null);
   const [recentDetections, setRecentDetections] = useState<Detection[]>([]);
@@ -68,27 +69,13 @@ const AdminDashboard: React.FC = () => {
     navigate('/');
   };
 
+  // Fixed ESP32 camera stream URL
+  const ESP32_STREAM_URL = 'http://10.82.225.150/';
+
   // Get ESP32 camera stream URL (MJPEG streams - no cache-busting needed)
   const getEsp32StreamUrl = (device: Device | null, forceRefresh: boolean = false) => {
-    if (!device) return null;
-    
-    let baseUrl = '';
-    
-    // Use streamUrl from metadata if available
-    if (device.metadata?.streamUrl) {
-      baseUrl = device.metadata.streamUrl;
-    } else if (device.metadata?.ipAddress) {
-      // Fallback to IP address from metadata
-      baseUrl = `http://${device.metadata.ipAddress}/stream`;
-    } else {
-      // Default fallback (for devices registered before metadata was added)
-      const deviceIp = '10.63.77.44'; // ESP32 camera IP address
-      baseUrl = `http://${deviceIp}/stream`;
-    }
-    
-    // MJPEG streams don't work with query parameters - return clean URL
-    // Only add timestamp if explicitly forcing refresh (for manual retry)
-    return forceRefresh ? `${baseUrl}?_t=${Date.now()}` : baseUrl;
+    // Always use the fixed ESP32 stream URL
+    return forceRefresh ? `${ESP32_STREAM_URL}?_t=${Date.now()}` : ESP32_STREAM_URL;
   };
 
   const fetchStats = async () => {
@@ -216,6 +203,25 @@ const AdminDashboard: React.FC = () => {
     };
   }, [cameraEnabled, selectedDevice?._id]);
 
+  // Auto-initialize the camera stream on mount
+  useEffect(() => {
+    // Create a default device for the fixed ESP32 camera
+    const defaultDevice: Device = {
+      _id: 'esp32-fixed-cam',
+      serialNumber: 'ESP32-CAM-001',
+      type: 'camera',
+      status: 'online',
+      assignedProperty: 'Default Property',
+      metadata: {
+        ipAddress: '10.82.225.150',
+        streamUrl: ESP32_STREAM_URL
+      }
+    };
+    setSelectedDevice(defaultDevice);
+    setCameraEnabled(true);
+    console.log('📹 Auto-initialized ESP32 camera with fixed URL:', ESP32_STREAM_URL);
+  }, []);
+
   // Check YOLO API availability on mount and fetch notifications
   useEffect(() => {
     const checkYolo = async () => {
@@ -254,8 +260,13 @@ const AdminDashboard: React.FC = () => {
   }, []);
 
   const startDetection = async () => {
-    if (!streamImgRef.current) {
-      console.error('Stream image not available');
+    console.log('🎬 startDetection called');
+    console.log('📋 streamImgRef.current:', !!streamImgRef.current);
+    console.log('📋 selectedDevice:', selectedDevice);
+    
+    // Don't require streamImgRef for the new backend-based detection
+    if (!selectedDevice) {
+      console.error('❌ No device selected');
       return;
     }
     
@@ -268,19 +279,22 @@ const AdminDashboard: React.FC = () => {
       } else {
         console.warn('⚠️ YOLO API health check returned unavailable');
         setYoloAvailable(false);
-        // Still try to start - the detection function will handle errors gracefully
       }
     } catch (err) {
       console.warn('⚠️ YOLO health check failed, but continuing anyway:', err);
       setYoloAvailable(false);
-      // Still try to start - the detection function will handle errors gracefully
     }
     
     setIsDetecting(true);
-    console.log('🔍 Starting detection...');
+    console.log('🔍 Starting detection loop...');
     
-    // Run detection every 3 seconds to reduce load and latency
+    // Run detection immediately
+    console.log('🔍 Running first detection...');
+    await runDetection();
+    
+    // Then run detection every 3 seconds
     detectionIntervalRef.current = setInterval(async () => {
+      console.log('🔄 Detection interval triggered');
       await runDetection();
     }, 3000);
   };
@@ -294,40 +308,33 @@ const AdminDashboard: React.FC = () => {
   };
 
   const runDetection = async () => {
-    if (!streamImgRef.current || !canvasRef.current) return;
+    console.log('🔄 runDetection called');
+    console.log('📋 selectedDevice:', selectedDevice);
+    
+    if (!selectedDevice) {
+      console.log('❌ No selected device, skipping detection');
+      return;
+    }
 
     try {
-      // Capture frame from the image stream
-      const canvas = canvasRef.current;
-      const img = streamImgRef.current;
+      const streamUrl = getEsp32StreamUrl(selectedDevice);
+      console.log('📹 Got stream URL:', streamUrl);
       
-      // Wait for image to load
-      if (img.complete === false || img.naturalWidth === 0) {
-        console.log('Image not ready, skipping detection');
+      if (!streamUrl) {
+        console.log('❌ No stream URL available, skipping detection');
         return;
       }
       
-      // Set canvas size to match image
-      canvas.width = img.naturalWidth || img.width || 640;
-      canvas.height = img.naturalHeight || img.height || 480;
+      console.log('🔍 Requesting backend to capture and detect from ESP32...');
+      console.log('📹 Stream URL:', streamUrl);
       
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      
-      // Draw image to canvas
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      
-      // Convert to base64
-      const base64Image = canvas.toDataURL('image/jpeg', 0.8);
-      
-      console.log('🔍 Sending frame to YOLO API for detection...');
-      
-      // Send to YOLO API via backend
-      const response = await apiFetch<any>('/api/yolo/verify', {
+      // Use backend endpoint to capture frame and run detection
+      // This bypasses CORS issues by having the backend fetch the image
+      const response = await apiFetch<any>('/api/yolo/capture-detect', {
         method: 'POST',
         body: {
-          image: base64Image,
-          confidence: 0.5
+          streamUrl: streamUrl,
+          confidence: 0.15  // Lower threshold to catch more detections
         }
       });
 
@@ -431,27 +438,54 @@ const AdminDashboard: React.FC = () => {
       } else {
         console.log('❌ No detections found in response');
         setCurrentDetection(null);
-        // Clear canvas overlay
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // Clear overlay canvas
+        const overlayCanvas = overlayCanvasRef.current;
+        if (overlayCanvas) {
+          const ctx = overlayCanvas.getContext('2d');
+          if (ctx) {
+            ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+          }
         }
       }
     } catch (err: any) {
       console.error('❌ Detection error:', err);
       console.error('Error details:', err.message, err.response?.data);
+      
+      // Show error in detection label temporarily
+      setCurrentDetection({
+        label: `Error: ${err.message || 'Detection failed'}`,
+        confidence: 0,
+        timestamp: new Date().toISOString()
+      });
+      
+      // Clear error after 5 seconds
+      setTimeout(() => {
+        setCurrentDetection(null);
+      }, 5000);
     }
   };
 
   const drawDetectionResult = (label: string, confidence: number) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const canvas = overlayCanvasRef.current;
+    const img = streamImgRef.current;
+    if (!canvas || !img) return;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Clear previous drawings (keep the image)
-    // We'll draw overlay on top
+    // Get the displayed size of the image container
+    const container = img.parentElement;
+    if (!container) return;
+    
+    const displayWidth = container.clientWidth;
+    const displayHeight = container.clientHeight;
+    
+    // Set canvas size to match display size
+    canvas.width = displayWidth;
+    canvas.height = displayHeight;
+
+    // Clear previous drawings
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     // Draw label and confidence
     const text = `${label} (${(confidence * 100).toFixed(1)}%)`;
@@ -459,27 +493,44 @@ const AdminDashboard: React.FC = () => {
                     label.toLowerCase().includes('tiger') ||
                     label.toLowerCase().includes('leopard') ||
                     label.toLowerCase().includes('deer') ||
-                    label.toLowerCase().includes('boar');
+                    label.toLowerCase().includes('boar') ||
+                    label.toLowerCase().includes('cat') ||
+                    label.toLowerCase().includes('bear') ||
+                    label.toLowerCase().includes('lion');
     
-    ctx.fillStyle = isAnimal && confidence >= 0.7 ? 'rgba(239, 68, 68, 0.8)' : 'rgba(59, 130, 246, 0.8)';
-    ctx.font = 'bold 24px Arial';
+    // Draw background rectangle for label
+    ctx.fillStyle = isAnimal && confidence >= 0.7 ? 'rgba(239, 68, 68, 0.9)' : 'rgba(59, 130, 246, 0.9)';
+    ctx.font = 'bold 28px Arial';
     
     const textWidth = ctx.measureText(text).width;
-    ctx.fillRect(10, 10, textWidth + 20, 40);
+    const padding = 16;
+    const labelHeight = 50;
     
+    // Draw rounded rectangle for label background
+    ctx.beginPath();
+    ctx.roundRect(10, 10, textWidth + padding * 2, labelHeight, 8);
+    ctx.fill();
+    
+    // Draw text
     ctx.fillStyle = 'white';
-    ctx.fillText(text, 20, 38);
+    ctx.fillText(text, 10 + padding, 44);
 
-    // Draw confidence bar
-    const barWidth = canvas.width - 40;
-    const barHeight = 10;
-    const barY = canvas.height - 30;
+    // Draw confidence bar at the bottom
+    const barWidth = displayWidth - 40;
+    const barHeight = 12;
+    const barY = displayHeight - 40;
     
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-    ctx.fillRect(20, barY, barWidth, barHeight);
+    // Background bar
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.beginPath();
+    ctx.roundRect(20, barY, barWidth, barHeight, 6);
+    ctx.fill();
     
-    ctx.fillStyle = confidence >= 0.7 ? '#10b981' : '#3b82f6';
-    ctx.fillRect(20, barY, barWidth * confidence, barHeight);
+    // Confidence fill bar
+    ctx.fillStyle = confidence >= 0.7 ? '#10b981' : confidence >= 0.5 ? '#f59e0b' : '#3b82f6';
+    ctx.beginPath();
+    ctx.roundRect(20, barY, barWidth * confidence, barHeight, 6);
+    ctx.fill();
   };
 
   const postDetection = async (detection: Detection) => {
@@ -494,7 +545,7 @@ const AdminDashboard: React.FC = () => {
         label: normalizedLabel,
         probability: detection.confidence,
         confidence: detection.confidence * 100,
-        source: 'esp32-camera',
+        source: 'esp32-capture',
         detectedAt: detection.timestamp
       };
 
@@ -744,31 +795,7 @@ const AdminDashboard: React.FC = () => {
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-xl font-semibold text-gray-900">Live Camera Feed</h2>
                 <div className="flex items-center space-x-3">
-                  {/* Device Selector for ESP32 - Show if devices exist */}
-                  {devices.filter(d => d.type === 'camera' && d.serialNumber && d.serialNumber.startsWith('ESP32')).length > 0 && (
-                    <select
-                      value={selectedDevice?._id || ''}
-                      onChange={(e) => {
-                        const device = devices.find(d => d._id === e.target.value);
-                        setSelectedDevice(device || null);
-                        if (device) {
-                          setCameraEnabled(true);
-                        }
-                      }}
-                      className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    >
-                      <option value="">Select ESP32 Camera</option>
-                      {devices
-                        .filter(d => d.type === 'camera' && d.serialNumber && d.serialNumber.startsWith('ESP32'))
-                        .map(device => (
-                          <option key={device._id} value={device._id}>
-                            {device.serialNumber} ({device.status === 'online' ? 'Online' : 'Offline'})
-                          </option>
-                        ))}
-                    </select>
-                  )}
-                  
-                  {/* Live Status Indicator - Only show when camera is on */}
+                  {/* Live Status Indicator - Always show since camera auto-starts */}
                   {cameraEnabled && selectedDevice && (
                     <div className="flex items-center space-x-2">
                       <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
@@ -847,28 +874,14 @@ const AdminDashboard: React.FC = () => {
                   {/* Start/Stop Camera Button */}
                   <button
                     onClick={() => {
-                      if (!selectedDevice) {
-                        // Auto-create fallback device if none exists
-                        const fallbackDevice: Device = {
-                          _id: 'fallback-esp32',
-                          serialNumber: 'ESP32-CAM-001',
-                          type: 'camera',
-                          status: 'offline',
-                          assignedProperty: 'Default Property',
-                          metadata: {
-                            ipAddress: '10.63.77.44',
-                            streamUrl: 'http://10.63.77.44/stream'
-                          }
-                        };
-                        setSelectedDevice(fallbackDevice);
-                        setCameraEnabled(true);
-                        console.log('Auto-created fallback device and started camera');
-                      } else {
+                      if (cameraEnabled) {
                         // Stop detection when stopping camera
                         if (isDetecting) {
                           stopDetection();
                         }
                         setCameraEnabled(false);
+                      } else {
+                        setCameraEnabled(true);
                       }
                     }}
                     className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
@@ -1177,17 +1190,22 @@ const AdminDashboard: React.FC = () => {
                         observer.observe(target.parentElement || document.body, { childList: true, subtree: true });
                       }}
                     />
-                    {/* Canvas for detection overlay */}
+                    {/* Hidden canvas for frame capture (used by YOLO API) */}
                     <canvas
                       ref={canvasRef}
-                      className="absolute top-0 left-0 w-full h-full pointer-events-none z-10"
+                      className="hidden"
                     />
-                    {/* Detection Result Overlay */}
+                    {/* Hidden canvas for frame capture */}
+                    <canvas
+                      ref={overlayCanvasRef}
+                      className="hidden"
+                    />
+                    {/* Single Detection Result Overlay - Bottom */}
                     {currentDetection && isDetecting && (
-                      <div className="absolute bottom-4 left-4 right-4 bg-black bg-opacity-75 text-white p-4 rounded-lg z-20">
+                      <div className="absolute bottom-16 left-4 right-4 bg-black bg-opacity-80 text-white p-4 rounded-lg z-20">
                         <div className="flex items-center justify-between">
                           <div>
-                            <p className="font-semibold">{currentDetection.label}</p>
+                            <p className="font-semibold text-lg">{currentDetection.label}</p>
                             <p className="text-sm opacity-75">
                               Confidence: {(currentDetection.confidence * 100).toFixed(1)}%
                             </p>
@@ -1195,6 +1213,16 @@ const AdminDashboard: React.FC = () => {
                           <div className={`px-3 py-1 rounded-full text-sm font-semibold ${getConfidenceColor(currentDetection.confidence)}`}>
                             {currentDetection.confidence >= 0.85 ? 'High' : currentDetection.confidence >= 0.70 ? 'Medium' : 'Low'}
                           </div>
+                        </div>
+                        {/* Confidence bar */}
+                        <div className="mt-3 w-full bg-gray-700 rounded-full h-3">
+                          <div 
+                            className="h-3 rounded-full transition-all duration-300"
+                            style={{
+                              width: `${currentDetection.confidence * 100}%`,
+                              backgroundColor: currentDetection.confidence >= 0.7 ? '#10b981' : currentDetection.confidence >= 0.5 ? '#f59e0b' : '#3b82f6'
+                            }}
+                          />
                         </div>
                       </div>
                     )}

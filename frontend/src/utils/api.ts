@@ -6,7 +6,17 @@ export interface ApiResponse<T> {
 }
 
 function withBaseUrl(path: string): string {
+	// In development, use relative URLs to leverage Vite proxy
+	// In production, use VITE_BACKEND_URL if set
+	const isDev = import.meta.env.DEV;
 	const base = import.meta.env.VITE_BACKEND_URL as string | undefined;
+	
+	if (isDev) {
+		// Use relative URLs in development - Vite proxy will handle routing
+		return path;
+	}
+	
+	// In production, use the base URL if provided
 	if (base && path.startsWith('/')) {
 		// Only prefix API routes to avoid breaking external URLs
 		if (path.startsWith('/api')) return base.replace(/\/$/, '') + path;

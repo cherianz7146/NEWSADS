@@ -10,7 +10,8 @@ const { errorHandler } = require('./middleware/errorhandler');
 const app = express();
 
 // Trust proxy for accurate IP detection (important for device heartbeat)
-app.set('trust proxy', true);
+// Use number of proxies or specific proxy IPs to avoid ERR_ERL_PERMISSIVE_TRUST_PROXY
+app.set('trust proxy', 1); // Trust first proxy only
 
 // Basic security headers
 app.use(helmet());
@@ -39,26 +40,31 @@ app.use((req, res, next) => {
   next();
 });
 
+// Determine if we're in development mode
+const isDev = process.env.NODE_ENV !== 'production';
+
 // Rate limiting - Stricter for auth routes to prevent brute force
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // Limit each IP to 20 login/register attempts per windowMs
-  message: 'Too many login attempts, please try again later.',
+  max: isDev ? 100 : 20, // More lenient in development (100 vs 20)
+  message: { message: 'Too many login attempts, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
+  validate: { trustProxy: false }, // Disable trust proxy validation
   skip: (req) => {
-    // Skip rate limiting for health checks
-    return req.path === '/api/health';
+    // Skip rate limiting for health checks and google-client-id (public endpoint)
+    return req.path === '/api/health' || req.path.includes('google-client-id');
   }
 });
 
 // General API rate limiting - More lenient for regular API usage
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 200, // Limit each IP to 200 requests per windowMs for general API routes
-  message: 'Too many requests from this IP, please try again later.',
+  max: isDev ? 1000 : 200, // More lenient in development
+  message: { message: 'Too many requests from this IP, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
+  validate: { trustProxy: false }, // Disable trust proxy validation
   skip: (req) => {
     // Skip rate limiting for health checks and auth routes (they have their own limiter)
     return req.path === '/api/health' || req.path.startsWith('/api/auth');
