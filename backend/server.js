@@ -3,11 +3,102 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
+const axios = require('axios');
+const { spawn } = require('child_process');
+const path = require('path');
 const mongoose = require('mongoose');
 const { port, corsOrigin, mongoUri } = require('./config/constants');
 const { errorHandler } = require('./middleware/errorhandler');
 
 const app = express();
+
+let yoloProcess = null;
+
+const waitForYoloHealth = async (yoloApiUrl, timeoutMs = 30000, intervalMs = 1000) => {
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    try {
+      await axios.get(`${yoloApiUrl}/health`, { timeout: 2000 });
+      return true;
+    } catch (_) {
+      await new Promise((r) => setTimeout(r, intervalMs));
+    }
+  }
+
+  return false;
+};
+
+const ensureYoloRunning = async () => {
+  const autoStart = (process.env.AUTO_START_YOLO || '').toLowerCase() === 'true';
+  if (!autoStart) return;
+
+  const yoloApiUrl = process.env.YOLO_API_URL || 'http://localhost:5001';
+
+  try {
+    await axios.get(`${yoloApiUrl}/health`, { timeout: 2000 });
+    console.log('✅ YOLO API already running');
+    return;
+  } catch (_) {
+    // Continue to spawn
+  }
+
+  const pythonCmd = process.env.YOLO_PYTHON_CMD || 'python';
+  const repoRoot = path.join(__dirname, '..');
+  const mlDir = path.join(repoRoot, 'ml');
+
+  let parsedPort;
+  try {
+    parsedPort = new URL(yoloApiUrl).port;
+  } catch (_) {
+    parsedPort = '';
+  }
+
+  const childEnv = {
+    ...process.env,
+    YOLO_PORT: process.env.YOLO_PORT || parsedPort || '5001'
+  };
+
+  console.log(`⏳ Starting YOLO API (${pythonCmd} yolo_api.py) ...`);
+
+  yoloProcess = spawn(pythonCmd, ['yolo_api.py'], {
+    cwd: mlDir,
+    env: childEnv,
+    stdio: 'inherit',
+    windowsHide: true
+  });
+
+  yoloProcess.on('exit', (code, signal) => {
+    console.warn(`⚠️  YOLO API process exited (code=${code}, signal=${signal})`);
+    yoloProcess = null;
+  });
+
+  const healthy = await waitForYoloHealth(yoloApiUrl);
+  if (healthy) {
+    console.log('✅ YOLO API started and healthy');
+  } else {
+    console.warn('⚠️  YOLO API did not become healthy in time (backend will continue)');
+  }
+};
+
+const stopYoloProcess = () => {
+  if (!yoloProcess) return;
+  try {
+    yoloProcess.kill();
+  } catch (_) {
+    // ignore
+  }
+};
+
+process.on('SIGINT', () => {
+  stopYoloProcess();
+  process.exit(0);
+});
+
+process.on('SIGTERM', () => {
+  stopYoloProcess();
+  process.exit(0);
+});
 
 // Trust proxy for accurate IP detection (important for device heartbeat)
 // Use number of proxies or specific proxy IPs to avoid ERR_ERL_PERMISSIVE_TRUST_PROXY
@@ -156,7 +247,10 @@ if (require.main !== module) {
   module.exports = app;
 } else {
   // Start server only if run directly
-  app.listen(port, () => {
-    console.log(`Server listening on port ${port}`);
-  });
+  (async () => {
+    await ensureYoloRunning();
+    app.listen(port, () => {
+      console.log(`Server listening on port ${port}`);
+    });
+  })();
 }

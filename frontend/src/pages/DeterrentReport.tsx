@@ -17,7 +17,6 @@ interface Detection {
   _id: string;
   label: string;
   probability: number;
-  location?: string;
   propertyName?: string;
   source?: string;
   detectedAt: string;
@@ -265,7 +264,6 @@ const DeterrentReport: React.FC = () => {
         'Detection Date': detectedDate.toLocaleDateString(),
         'Detection Time': detectedDate.toLocaleTimeString(),
         'Property': d.propertyName || 'N/A',
-        'Location': d.location || 'N/A',
         'Source': d.source === 'browser-camera' || d.source === 'webcam' ? 'Live Camera' : 'Uploaded Image',
         'Created Date': createdDate.toLocaleDateString(),
         'Created Time': createdDate.toLocaleTimeString(),
@@ -502,7 +500,6 @@ const DeterrentReport: React.FC = () => {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Animal</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Confidence</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Property</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Source</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Detected At</th>
               </tr>
@@ -510,7 +507,7 @@ const DeterrentReport: React.FC = () => {
             <tbody className="bg-white divide-y divide-gray-200">
               {detections.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center">
+                  <td colSpan={6} className="px-6 py-12 text-center">
                     <ExclamationTriangleIcon className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                     <p className="text-gray-500">No detections found in the selected date range</p>
                     <p className="text-sm text-gray-400 mt-1">Try adjusting your date range or wait for new detections</p>
@@ -552,9 +549,6 @@ const DeterrentReport: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {detection.propertyName || 'N/A'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {detection.location || 'N/A'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${

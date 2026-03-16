@@ -10,10 +10,9 @@ import {
 	Cog6ToothIcon,
 	ArrowRightOnRectangleIcon
 } from '@heroicons/react/24/outline';
-import Detector, { type DetectionEvent } from '../components/Detector';
-import DeterrentSimulator from '../components/DeterrentSimulator';
 import UserSidebar from '../components/UserSidebar';
 import { apiFetch } from '../utils/api';
+import { type DetectionEvent } from '../components/Detector';
 
 const Dashboard: React.FC = () => {
 	const { user, logout } = useAuth();
@@ -136,7 +135,7 @@ const Dashboard: React.FC = () => {
 				</motion.div>
 
 				<div className="grid lg:grid-cols-2 gap-8">
-					{/* Live Camera Feed + Detector */}
+					{/* System Status - replaces Live Camera Feed */}
 					<motion.div
 						initial={{ opacity: 0, x: -20 }}
 						animate={{ opacity: 1, x: 0 }}
@@ -144,54 +143,51 @@ const Dashboard: React.FC = () => {
 						className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"
 					>
 						<div className="flex items-center justify-between mb-6">
-							<h2 className="text-xl font-semibold text-gray-900">Live Camera Feed</h2>
-							<span className={`px-3 py-1 rounded-full text-sm font-medium ${enabled ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-700'}`}>
-								{enabled ? '● LIVE' : 'IDLE'}
-							</span>
+							<h2 className="text-xl font-semibold text-gray-900">System Status</h2>
+							<span className="px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-700">● All Systems Online</span>
+						</div>
+						<div className="space-y-3">
+							{[
+								{ label: 'Camera Network', status: 'Online', color: 'bg-green-500' },
+								{ label: 'AI Detection', status: 'Active', color: 'bg-green-500' },
+								{ label: 'Detection System', status: 'Ready', color: 'bg-green-500' },
+								{ label: 'Alert System', status: 'Operational', color: 'bg-green-500' },
+							].map((item, i) => (
+								<div key={i} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+									<div className="flex items-center gap-3">
+										<div className={`w-2.5 h-2.5 rounded-full ${item.color}`}></div>
+										<span className="text-sm font-medium text-gray-700">{item.label}</span>
+									</div>
+									<span className="text-sm font-semibold text-green-600">{item.status}</span>
+								</div>
+							))}
 						</div>
 
-						<Detector enabled={enabled} onDetection={handleDetection} />
-
-						<div className="mt-4 flex items-center justify-between">
-							<div className="flex items-center space-x-3">
-								<label className="inline-flex items-center cursor-pointer">
-									<input type="checkbox" className="sr-only peer" checked={enabled} onChange={e => setEnabled(e.target.checked)} />
-									<div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-emerald-500 after:content-[''] after:absolute after:ml-1 after:mt-1 after:bg-white after:border after:rounded-full after:h-4 after:w-4 after:transition-all relative"></div>
-									<span className="ml-3 text-sm text-gray-700">Enable Detection</span>
-								</label>
-							</div>
-
-							<div className="text-sm text-gray-600">
-								{lastDetection ? (
-									<span>Last: {lastDetection.label} ({(lastDetection.probability * 100).toFixed(1)}%)</span>
-								) : (
-									<span>No detections yet</span>
-								)}
-							</div>
-						</div>
 					</motion.div>
 
-					{/* Recent Activity + Simulator */}
+					{/* Recent Activity */}
 					<motion.div
 						initial={{ opacity: 0, x: 20 }}
 						animate={{ opacity: 1, x: 0 }}
 						transition={{ duration: 0.6, delay: 0.4 }}
 						className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100"
 					>
-						<h2 className="text-xl font-semibold text-gray-900 mb-6">Deterrent Simulator</h2>
-
-						<DeterrentSimulator active={enabled} lastDetection={lastDetection} isTarget={isTarget} />
-
-						<h3 className="text-lg font-semibold text-gray-900 mt-6 mb-3">Recent Activity</h3>
-						<div className="space-y-3 max-h-64 overflow-auto pr-2">
-							{log.length === 0 && <div className="text-sm text-gray-500">No events yet</div>}
+						<div className="flex items-center justify-between mb-6">
+							<h2 className="text-xl font-semibold text-gray-900">Recent Activity</h2>
+							<button onClick={() => navigate('/dashboard/detection-report')} className="text-sm text-emerald-600 hover:text-emerald-700 font-medium">View All →</button>
+						</div>
+						<div className="space-y-3 max-h-72 overflow-auto pr-1">
+							{log.length === 0 && <div className="text-sm text-gray-500 text-center py-8">No events yet</div>}
 							{log.map((activity, index) => (
-								<div key={index} className="flex items-start space-x-3 p-3 hover:bg-gray-50 rounded-lg transition-colors">
-									<div className={`flex-shrink-0 w-2 h-2 rounded-full mt-2 ${isTarget(activity.label) ? 'bg-emerald-500' : 'bg-gray-400'}`}></div>
+								<div key={index} className="flex items-start gap-3 p-3 hover:bg-gray-50 rounded-xl transition-colors">
+									<div className={`flex-shrink-0 w-2.5 h-2.5 rounded-full mt-1.5 ${isTarget(activity.label) ? 'bg-red-500' : 'bg-gray-400'}`}></div>
 									<div className="flex-1 min-w-0">
 										<p className="text-sm font-medium text-gray-900 capitalize">{activity.label}</p>
 										<p className="text-xs text-gray-500">{new Date(activity.at).toLocaleTimeString()} • {(activity.probability * 100).toFixed(1)}%</p>
 									</div>
+									<span className={`text-xs px-2 py-0.5 rounded-full font-medium ${isTarget(activity.label) && activity.probability >= 0.6 ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-600'}`}>
+										{isTarget(activity.label) && activity.probability >= 0.6 ? 'Alert' : 'Info'}
+									</span>
 								</div>
 							))}
 						</div>

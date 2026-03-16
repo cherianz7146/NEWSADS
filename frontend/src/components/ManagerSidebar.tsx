@@ -9,7 +9,6 @@ import {
   ArrowRightOnRectangleIcon,
   MapPinIcon,
   ShieldCheckIcon,
-  CpuChipIcon,
   UserIcon
 } from '@heroicons/react/24/outline';
 
@@ -21,7 +20,6 @@ const ManagerSidebar: React.FC<ManagerSidebarProps> = ({ onLogout }) => {
   const menuItems = [
     { path: '/dashboard', label: 'Dashboard', icon: HomeIcon },
     { path: '/dashboard/profile', label: 'My Profile', icon: UserIcon },
-    { path: '/devices', label: 'Devices', icon: CpuChipIcon },
     { path: '/dashboard/plantations', label: 'My Plantation', icon: MapPinIcon },
     { path: '/dashboard/cameras', label: 'Camera Feeds', icon: CameraIcon },
     { path: '/dashboard/deterrents', label: 'Deterrent Control', icon: ShieldCheckIcon },

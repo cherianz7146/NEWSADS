@@ -6,10 +6,8 @@ import {
   BellIcon,
   ShieldCheckIcon,
   CameraIcon,
-  DevicePhoneMobileIcon,
   UserIcon,
-  ArrowRightOnRectangleIcon,
-  HeartIcon
+  ArrowRightOnRectangleIcon
 } from '@heroicons/react/24/outline';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -27,10 +25,8 @@ const UserSidebar: React.FC = () => {
   const allMenuItems = [
     { name: 'Home', href: '/dashboard', icon: HomeIcon, permission: null }, // Always visible
     { name: 'Camera Detection', href: '/dashboard/camera', icon: CameraIcon, permission: 'canViewCameras' as const },
-    { name: 'Device Health', href: '/dashboard/device-health', icon: HeartIcon, permission: null }, // Always visible
     { name: 'Detection Report', href: '/dashboard/detection-report', icon: ChartBarIcon, permission: null }, // Always visible for all managers
     { name: 'Notifications', href: '/dashboard/notifications', icon: BellIcon, permission: null }, // Always visible
-    { name: 'Alert Settings', href: '/dashboard/alert-settings', icon: DevicePhoneMobileIcon, permission: null }, // Always visible
   ];
 
   // Filter menu items based on permissions

@@ -30,8 +30,11 @@ const SilentGoogleOneTap: React.FC<Props> = ({ onSuccess, disabled }) => {
 
     const initGoogleOneTap = async () => {
       try {
-        const resp = await apiFetch<{ clientId: string }>('/api/auth/google-client-id');
-        const clientId = resp?.data?.clientId;
+        let clientId: string | null = import.meta.env.VITE_GOOGLE_CLIENT_ID || null;
+        if (!clientId) {
+          const resp = await apiFetch<{ clientId: string }>('/api/auth/google-client-id');
+          clientId = resp?.data?.clientId ?? null;
+        }
         if (!clientId) return;
 
         await loadScript();

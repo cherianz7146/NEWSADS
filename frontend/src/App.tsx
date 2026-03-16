@@ -9,7 +9,6 @@ import ProtectedRoute, { AdminRoute } from './components/ProtectedRoute';
 import AdminUsersPage from './pages/AdminUsersPage';
 import AdminNotificationsPage from './pages/AdminNotificationsPage';
 import ManagerNotificationsPage from './pages/ManagerNotificationsPage';
-import AlertSettingsPage from './pages/AlertSettingsPage';
 import ProfilePage from './pages/ProfilePage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import DeterrentReport from './pages/DeterrentReport';
@@ -19,11 +18,10 @@ import TestPage from './pages/TestPage';
 import CameraDetectionPage from './pages/CameraDetectionPage';
 import TermsOfServicePage from './pages/TermsOfServicePage';
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
-import DeviceManagement from './pages/DeviceManagement';
 import ManagerProfilePage from './pages/ManagerProfilePage';
 import AdminProfilePage from './pages/AdminProfilePage';
 import AdminManagerProfilesPage from './pages/AdminManagerProfilesPage';
-import DeviceHealthPage from './pages/DeviceHealthPage';
+import AdminPredictionPage from './pages/AdminPredictionPage';
 import FieldManagementPage from './pages/FieldManagementPage';
 import PlantationDetailPage from './pages/PlantationDetailPage';
 
@@ -106,34 +104,10 @@ function App() {
               }
             />
             <Route
-              path="/dashboard/alert-settings"
-              element={
-                <ProtectedRoute>
-                  <AlertSettingsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/alert-settings"
-              element={
-                <AdminRoute>
-                  <AlertSettingsPage />
-                </AdminRoute>
-              }
-            />
-            <Route
               path="/dashboard/camera"
               element={
                 <ProtectedRoute>
                   <CameraDetectionPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/dashboard/device-health"
-              element={
-                <ProtectedRoute>
-                  <DeviceHealthPage />
                 </ProtectedRoute>
               }
             />
@@ -158,6 +132,14 @@ function App() {
               element={
                 <AdminRoute>
                   <AdminManagerProfilesPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/risk-prediction"
+              element={
+                <AdminRoute>
+                  <AdminPredictionPage />
                 </AdminRoute>
               }
             />
@@ -198,14 +180,6 @@ function App() {
               element={
                 <ProtectedRoute>
                   <AnalyticsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/devices"
-              element={
-                <ProtectedRoute>
-                  <DeviceManagement />
                 </ProtectedRoute>
               }
             />

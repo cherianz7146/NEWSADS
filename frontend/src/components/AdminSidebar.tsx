@@ -7,11 +7,10 @@ import {
   BellIcon,
   ShieldCheckIcon,
   CameraIcon,
-  DevicePhoneMobileIcon,
-  CpuChipIcon,
   ArrowRightOnRectangleIcon,
   UserIcon,
-  MapPinIcon
+  MapPinIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/react/24/outline';
 
 interface AdminSidebarProps {
@@ -26,11 +25,10 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({ onLogout }) => {
     { name: 'My Profile', href: '/admin/profile', icon: UserIcon },
     { name: 'Manager Profiles', href: '/admin/manager-profiles', icon: UsersIcon },
     { name: 'Field Management', href: '/admin/field-management', icon: MapPinIcon },
-    { name: 'Devices', href: '/devices', icon: CpuChipIcon },
     { name: 'Camera Detection', href: '/admin/camera', icon: CameraIcon },
     { name: 'Detection Reports', href: '/admin/detection-report', icon: ChartBarIcon },
+    { name: 'Risk Prediction', href: '/admin/risk-prediction', icon: ExclamationTriangleIcon },
     { name: 'Notifications', href: '/admin/notifications', icon: BellIcon },
-    { name: 'Alert Settings', href: '/admin/alert-settings', icon: DevicePhoneMobileIcon },
   ];
 
   return (

@@ -790,8 +790,8 @@ const AdminDashboard: React.FC = () => {
               </div>
             </div>
 
-            {/* Live Camera Feed */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            {/* Live Camera Feed (hidden on dashboard; use Camera Detection page instead) */}
+            <div className="hidden">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-xl font-semibold text-gray-900">Live Camera Feed</h2>
                 <div className="flex items-center space-x-3">
@@ -1328,8 +1328,8 @@ const AdminDashboard: React.FC = () => {
           </div>
 
           <div className="grid lg:grid-cols-2 gap-8 mt-8">
-            {/* Recent Activity */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            {/* Recent Activity (hidden – demo content) */}
+            <div className="hidden">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-xl font-semibold text-gray-900">Recent Activity</h2>
                 <button className="text-sm text-emerald-600 hover:text-emerald-700 font-medium">
@@ -1350,8 +1350,8 @@ const AdminDashboard: React.FC = () => {
               </div>
             </div>
 
-            {/* Quick Actions */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            {/* Quick Actions (hidden – keep navigation in sidebar instead) */}
+            <div className="hidden">
               <h2 className="text-xl font-semibold text-gray-900 mb-6">Quick Actions</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <button 

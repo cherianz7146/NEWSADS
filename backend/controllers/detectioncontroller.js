@@ -114,7 +114,8 @@ async function createDetection(req, res) {
         
         // Send email notifications
         const { notifyAnimalDetection } = require('../services/emailservices');
-        await notifyAnimalDetection(det, user, admins);
+        const confidencePercent = det.probability <= 1 ? det.probability * 100 : det.probability;
+        await notifyAnimalDetection(user, det.label, confidencePercent);
         
         // Send SMS/WhatsApp alerts based on severity
         const { sendSmartAlert } = require('../services/twilioservice');

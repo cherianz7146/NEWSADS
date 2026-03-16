@@ -178,18 +178,27 @@ exports.sendPasswordResetEmail = async (user, resetUrl) => {
   }
 };
 
-// New function to notify managers when admin updates their credentials
+// Notify when admin updates manager credentials (email/password)
 exports.notifyManagerCredentialUpdate = async (manager, admin) => {
   try {
     await sendEmail({
       to: manager.email,
-      subject: 'Your SADS Account Credentials Have Been Updated',
+      subject: '🔐 Your SADS Account Credentials Have Been Updated',
       html: `
-        <h2>Credentials Updated</h2>
-        <p>Hello ${manager.name},</p>
-        <p>Your SADS account credentials have been updated by an administrator (${admin.name}).</p>
-        <p>If you did not request this change or if you have any concerns, please contact your system administrator immediately.</p>
-        <p>Best regards,<br/>SADS Security Team</p>
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <div style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); padding: 20px; border-radius: 10px 10px 0 0;">
+            <h2 style="color: white; margin: 0;">🔐 Credentials Updated</h2>
+          </div>
+          <div style="background: #fff; padding: 30px; border: 2px solid #f59e0b; border-top: none; border-radius: 0 0 10px 10px;">
+            <p>Hello <strong>${manager.name}</strong>,</p>
+            <div style="background: #fffbeb; padding: 15px; border-left: 4px solid #f59e0b; margin: 20px 0;">
+              <p style="margin: 0;">Your SADS account credentials have been updated by administrator <strong>${admin?.name || 'Admin'}</strong>.</p>
+            </div>
+            <p>Your login email: <strong>${manager.email}</strong></p>
+            <p style="color: #dc2626;">If you did not expect this change, contact your system administrator immediately.</p>
+            <p>Best regards,<br/><strong>SADS Security Team</strong></p>
+          </div>
+        </div>
       `,
     });
   } catch (err) {
@@ -465,6 +474,18 @@ exports.notifyAnimalDetection = async (user, animalName, confidence) => {
         await sendEmail({ 
           to: admin.email, 
           subject: `[Admin Alert] ${subject}`,
+          html: html
+        });
+      }
+    }
+
+    // Notify all managers (except the one who triggered the detection)
+    const managers = await User.find({ role: 'manager' });
+    for (const manager of managers || []) {
+      if (manager.email && manager._id.toString() !== user._id?.toString()) {
+        await sendEmail({
+          to: manager.email,
+          subject: `[Manager Alert] ${subject}`,
           html: html
         });
       }

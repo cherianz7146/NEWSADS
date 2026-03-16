@@ -47,6 +47,19 @@ const CameraDetectionPage: React.FC = () => {
   const [yoloResult, setYoloResult] = useState<any>(null);
   const [showYoloModal, setShowYoloModal] = useState(false);
 
+  // ESP32 Buzzer state
+  const [esp32Ip, setEsp32Ip] = useState(() => {
+    // Load IP from localStorage or use default
+    return localStorage.getItem('esp32_ip') || '10.82.225.149';
+  });
+  const [buzzerEnabled, setBuzzerEnabled] = useState(() => {
+    // Load buzzer setting from localStorage or use default
+    const saved = localStorage.getItem('buzzer_enabled');
+    return saved !== null ? JSON.parse(saved) : true;
+  });
+  const [buzzerStatus, setBuzzerStatus] = useState<string>('');
+  const [lastBuzzerActivation, setLastBuzzerActivation] = useState<number>(0);
+
   // Check YOLO API availability
   useEffect(() => {
     const checkYolo = async () => {
@@ -278,9 +291,99 @@ const CameraDetectionPage: React.FC = () => {
       });
 
       console.log('Detection posted to backend:', normalizedLabel, detection.confidence);
+
+      // 🚨 BUZZER ACTIVATION - If confidence >= 70% and buzzer enabled
+      if (detection.confidence >= 0.7 && buzzerEnabled) {
+        await activateEsp32Buzzer(normalizedLabel, detection.confidence * 100);
+      }
     } catch (err) {
       console.error('Failed to post detection:', err);
     }
+  };
+
+  // Function to activate ESP32 buzzer
+  const activateEsp32Buzzer = async (animal: string, confidence: number) => {
+    const now = Date.now();
+    // Prevent buzzer spam - only activate once every 10 seconds
+    if (now - lastBuzzerActivation < 10000) {
+      console.log('Buzzer cooldown active, skipping activation');
+      return;
+    }
+
+    try {
+      setBuzzerStatus('Activating buzzer...');
+      
+      const response = await fetch(`http://${esp32Ip}/buzzer`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          confidence: confidence,
+          animal: animal
+        })
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        setBuzzerStatus(`🚨 Buzzer activated! ${animal} detected (${confidence.toFixed(1)}%)`);
+        setLastBuzzerActivation(now);
+        console.log('ESP32 buzzer activated:', result);
+        
+        // Clear status after 5 seconds
+        setTimeout(() => setBuzzerStatus(''), 5000);
+      } else {
+        throw new Error(`HTTP ${response.status}`);
+      }
+    } catch (error: any) {
+      console.error('Failed to activate ESP32 buzzer:', error);
+      setBuzzerStatus(`❌ Buzzer activation failed: ${error.message}`);
+      
+      // Clear error status after 5 seconds
+      setTimeout(() => setBuzzerStatus(''), 5000);
+    }
+  };
+
+  // Test buzzer function
+  const testBuzzer = async () => {
+    await activateEsp32Buzzer('test', 85);
+  };
+
+  // Test ESP32 connection
+  const testConnection = async () => {
+    try {
+      setBuzzerStatus('Testing connection...');
+      const response = await fetch(`http://${esp32Ip}/status`, {
+        method: 'GET',
+        timeout: 3000
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        setBuzzerStatus(`✅ Connected to ${result.device || 'ESP32'}`);
+        console.log('ESP32 connection test successful:', result);
+      } else {
+        throw new Error(`HTTP ${response.status}`);
+      }
+    } catch (error: any) {
+      setBuzzerStatus(`❌ Connection failed: ${error.message}`);
+      console.error('ESP32 connection test failed:', error);
+    }
+    
+    // Clear status after 3 seconds
+    setTimeout(() => setBuzzerStatus(''), 3000);
+  };
+
+  // Save IP address to localStorage when changed
+  const handleIpChange = (newIp: string) => {
+    setEsp32Ip(newIp);
+    localStorage.setItem('esp32_ip', newIp);
+  };
+
+  // Save buzzer enabled state to localStorage when changed
+  const handleBuzzerToggle = (enabled: boolean) => {
+    setBuzzerEnabled(enabled);
+    localStorage.setItem('buzzer_enabled', JSON.stringify(enabled));
   };
 
   const verifyWithYOLO = async () => {
@@ -480,9 +583,22 @@ const CameraDetectionPage: React.FC = () => {
                         <p className="text-sm opacity-75">
                           Confidence: {(currentDetection.confidence * 100).toFixed(1)}%
                         </p>
+                        {currentDetection.confidence >= 0.7 && buzzerEnabled && (
+                          <p className="text-xs text-red-400 flex items-center gap-1 mt-1">
+                            <BellIcon className="h-3 w-3" />
+                            Buzzer activated
+                          </p>
+                        )}
                       </div>
-                      <div className={`px-3 py-1 rounded-full text-sm font-semibold ${getConfidenceColor(currentDetection.confidence)}`}>
-                        {currentDetection.confidence >= 0.85 ? 'High' : currentDetection.confidence >= 0.70 ? 'Medium' : 'Low'}
+                      <div className="flex flex-col items-end gap-2">
+                        <div className={`px-3 py-1 rounded-full text-sm font-semibold ${getConfidenceColor(currentDetection.confidence)}`}>
+                          {currentDetection.confidence >= 0.85 ? 'High' : currentDetection.confidence >= 0.70 ? 'Medium' : 'Low'}
+                        </div>
+                        {currentDetection.confidence >= 0.7 && buzzerEnabled && (
+                          <div className="px-2 py-1 bg-red-600 text-white rounded-full text-xs font-semibold flex items-center gap-1">
+                            🚨 ALERT
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -580,6 +696,95 @@ const CameraDetectionPage: React.FC = () => {
               <li>• Notifications sent to managers</li>
               <li>• Auto-cooldown: 5 seconds between posts</li>
             </ul>
+          </div>
+
+          {/* ESP32 Buzzer Controls */}
+          <div className="mt-6 bg-white rounded-2xl shadow-sm border border-gray-100">
+            <div className="p-6 border-b border-gray-200">
+              <h2 className="text-xl font-semibold text-gray-900">ESP32 Buzzer Control</h2>
+            </div>
+            
+            <div className="p-6 space-y-4">
+              {/* ESP32 IP Configuration */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  ESP32 IP Address
+                </label>
+                <input
+                  type="text"
+                  value={esp32Ip}
+                  onChange={(e) => handleIpChange(e.target.value)}
+                  placeholder="10.82.225.149"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Enter your ESP32's IP address (saved automatically)
+                </p>
+              </div>
+
+              {/* Buzzer Enable/Disable */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium text-gray-900">Auto Buzzer Activation</p>
+                  <p className="text-sm text-gray-500">
+                    Automatically activate buzzer when confidence ≥70%
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleBuzzerToggle(!buzzerEnabled)}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                    buzzerEnabled ? 'bg-blue-600' : 'bg-gray-200'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      buzzerEnabled ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Test Buzzer Button */}
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  onClick={testConnection}
+                  className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium flex items-center justify-center gap-2"
+                >
+                  <CheckCircleIcon className="h-5 w-5" />
+                  Test Connection
+                </button>
+                
+                <button
+                  onClick={testBuzzer}
+                  className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors font-medium flex items-center justify-center gap-2"
+                >
+                  <BellIcon className="h-5 w-5" />
+                  Test Buzzer
+                </button>
+              </div>
+
+              {/* Buzzer Status */}
+              {buzzerStatus && (
+                <div className={`p-3 rounded-lg text-sm font-medium ${
+                  buzzerStatus.includes('❌') 
+                    ? 'bg-red-50 text-red-700 border border-red-200'
+                    : 'bg-green-50 text-green-700 border border-green-200'
+                }`}>
+                  {buzzerStatus}
+                </div>
+              )}
+
+              {/* Buzzer Info */}
+              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                <h4 className="font-semibold text-yellow-900 mb-2">Buzzer Patterns:</h4>
+                <ul className="text-sm text-yellow-800 space-y-1">
+                  <li>• 70-79%: Single long beep (1.5s)</li>
+                  <li>• 80-89%: 3 medium beeps</li>
+                  <li>• 90%+: 5 rapid beeps</li>
+                  <li>• Cooldown: 10 seconds between activations</li>
+                </ul>
+              </div>
+            </div>
           </div>
         </div>
       </div>

@@ -389,32 +389,13 @@ const AdminManagerProfilesPage: React.FC = () => {
                 <p className="text-sm text-gray-500">Manage manager accounts and performance analytics</p>
               </div>
               {activeTab === 'accounts' && (
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={syncAllManagersToProfiles}
-                    disabled={syncing}
-                    className="inline-flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <ArrowPathIcon className={`h-5 w-5 ${syncing ? 'animate-spin' : ''}`} />
-                    <span>{syncing ? 'Syncing...' : 'Sync to Profiles'}</span>
-                  </button>
-                  <button
-                    onClick={() => setShowModal(true)}
-                    className="inline-flex items-center space-x-2 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition-colors"
-                  >
-                    <PlusIcon className="h-5 w-5" />
-                    <span>Add Manager</span>
-                  </button>
-                </div>
-              )}
-              {activeTab === 'profiles' && (
-              <button
-                  onClick={handleProfileCreate}
-                className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors flex items-center gap-2"
-              >
-                <PlusIcon className="h-5 w-5" />
-                <span>Create Profile</span>
-              </button>
+                <button
+                  onClick={() => setShowModal(true)}
+                  className="inline-flex items-center space-x-2 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition-colors"
+                >
+                  <PlusIcon className="h-5 w-5" />
+                  <span>Add Manager</span>
+                </button>
               )}
             </div>
           </div>
@@ -619,120 +600,604 @@ const AdminManagerProfilesPage: React.FC = () => {
                 <div className="flex items-center justify-center min-h-[400px]">
                   <div className="text-center">
                     <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600 mx-auto"></div>
-                    <p className="mt-4 text-gray-600">Loading profiles...</p>
+                    <p className="mt-4 text-gray-600">Loading performance data...</p>
                   </div>
                 </div>
               ) : (
-                <>
-          {/* Search Bar */}
-          <div className="mb-6">
-            <div className="relative">
-              <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search by name, email, or user ID..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-          </div>
+                <div className="space-y-6">
+                  {/* Performance Overview Cards */}
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-gray-600 mb-1">Total Managers</p>
+                          <p className="text-3xl font-bold text-gray-900">{profiles.length}</p>
+                        </div>
+                        <div className="w-12 h-12 bg-emerald-100 rounded-lg flex items-center justify-center">
+                          <UserIcon className="h-6 w-6 text-emerald-600" />
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-gray-600 mb-1">Total Detections</p>
+                          <p className="text-3xl font-bold text-gray-900">
+                            {profiles.reduce((sum, p) => sum + p.totalDetections, 0).toLocaleString()}
+                          </p>
+                        </div>
+                        <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                          <CameraIcon className="h-6 w-6 text-blue-600" />
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-gray-600 mb-1">Avg Performance</p>
+                          <p className="text-3xl font-bold text-gray-900">
+                            {profiles.length > 0 
+                              ? Math.round(profiles.reduce((sum, p) => sum + p.performanceScore, 0) / profiles.length)
+                              : 0}
+                          </p>
+                        </div>
+                        <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                          <ChartBarIcon className="h-6 w-6 text-purple-600" />
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-gray-600 mb-1">Active Managers</p>
+                          <p className="text-3xl font-bold text-gray-900">
+                            {profiles.filter(p => p.Manager_Id.isActive).length}
+                          </p>
+                        </div>
+                        <div className="w-12 h-12 bg-teal-100 rounded-lg flex items-center justify-center">
+                          <CheckIcon className="h-6 w-6 text-teal-600" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
 
-          {/* Profiles Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredProfiles.map((profile) => (
-              <motion.div
-                key={profile._id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow"
-              >
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center">
-                      {profile.Manager_Id.avatar ? (
-                        <img
-                          src={profile.Manager_Id.avatar}
-                          alt={profile.Manager_Id.name}
-                          className="w-12 h-12 rounded-full object-cover"
-                        />
+                  {/* Performance Comparison Chart */}
+                  <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-6">Manager Performance Comparison</h3>
+                    
+                    {profiles.length > 0 ? (
+                      <div className="space-y-4">
+                        {profiles
+                          .sort((a, b) => b.performanceScore - a.performanceScore)
+                          .map((profile, index) => {
+                            const maxScore = Math.max(...profiles.map(p => p.performanceScore), 100);
+                            const percentage = (profile.performanceScore / maxScore) * 100;
+                            
+                            return (
+                              <div key={profile._id} className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-3">
+                                    <span className="text-sm font-medium text-gray-500 w-6">#{index + 1}</span>
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center">
+                                        {profile.Manager_Id.avatar ? (
+                                          <img
+                                            src={profile.Manager_Id.avatar}
+                                            alt={profile.Manager_Id.name}
+                                            className="w-8 h-8 rounded-full object-cover"
+                                          />
+                                        ) : (
+                                          <UserIcon className="h-4 w-4 text-white" />
+                                        )}
+                                      </div>
+                                      <div>
+                                        <p className="text-sm font-semibold text-gray-900">{profile.Manager_Id.name}</p>
+                                        <p className="text-xs text-gray-500">{profile.totalDetections.toLocaleString()} detections</p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-4">
+                                    <span className="text-sm font-bold text-gray-900">{profile.performanceScore}</span>
+                                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                                      profile.Manager_Id.isActive
+                                        ? 'bg-emerald-100 text-emerald-700'
+                                        : 'bg-gray-100 text-gray-700'
+                                    }`}>
+                                      {profile.Manager_Id.isActive ? 'Active' : 'Inactive'}
+                                    </span>
+                                  </div>
+                                </div>
+                                
+                                <div className="relative h-8 bg-gray-100 rounded-lg overflow-hidden">
+                                  <motion.div
+                                    initial={{ width: 0 }}
+                                    animate={{ width: `${percentage}%` }}
+                                    transition={{ duration: 0.8, delay: index * 0.1 }}
+                                    className={`h-full rounded-lg ${
+                                      percentage >= 80 
+                                        ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                                        : percentage >= 60
+                                        ? 'bg-gradient-to-r from-blue-500 to-cyan-500'
+                                        : percentage >= 40
+                                        ? 'bg-gradient-to-r from-yellow-500 to-orange-500'
+                                        : 'bg-gradient-to-r from-red-500 to-pink-500'
+                                    }`}
+                                  />
+                                  <div className="absolute inset-0 flex items-center px-3">
+                                    <span className="text-xs font-medium text-gray-700">
+                                      {percentage.toFixed(1)}%
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    ) : (
+                      <div className="text-center py-12">
+                        <ChartBarIcon className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                        <p className="text-gray-600">No performance data available</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Detection Activity Chart */}
+                  <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-6">Detection Activity Overview</h3>
+                    
+                    {profiles.length > 0 ? (
+                      <div className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          {profiles
+                            .sort((a, b) => b.totalDetections - a.totalDetections)
+                            .slice(0, 3)
+                            .map((profile, index) => {
+                              const maxDetections = Math.max(...profiles.map(p => p.totalDetections));
+                              const detectionPercentage = maxDetections > 0 ? (profile.totalDetections / maxDetections) * 100 : 0;
+                              
+                              return (
+                                <div key={profile._id} className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-4">
+                                  <div className="flex items-center gap-3 mb-3">
+                                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center">
+                                      {profile.Manager_Id.avatar ? (
+                                        <img
+                                          src={profile.Manager_Id.avatar}
+                                          alt={profile.Manager_Id.name}
+                                          className="w-10 h-10 rounded-full object-cover"
+                                        />
+                                      ) : (
+                                        <UserIcon className="h-5 w-5 text-white" />
+                                      )}
+                                    </div>
+                                    <div className="flex-1">
+                                      <p className="text-sm font-semibold text-gray-900">{profile.Manager_Id.name}</p>
+                                      <p className="text-xs text-gray-500">Top {index + 1} Performer</p>
+                                    </div>
+                                  </div>
+                                  
+                                  <div className="space-y-2">
+                                    <div className="flex justify-between text-xs">
+                                      <span className="text-gray-600">Detections</span>
+                                      <span className="font-semibold text-gray-900">{profile.totalDetections.toLocaleString()}</span>
+                                    </div>
+                                    <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                                      <motion.div
+                                        initial={{ width: 0 }}
+                                        animate={{ width: `${detectionPercentage}%` }}
+                                        transition={{ duration: 1, delay: 0.2 }}
+                                        className="h-full bg-gradient-to-r from-emerald-500 to-teal-500"
+                                      />
+                                    </div>
+                                    
+                                    <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-gray-300">
+                                      <div>
+                                        <p className="text-xs text-gray-500">Properties</p>
+                                        <p className="text-sm font-semibold text-gray-900">{profile.totalProperties}</p>
+                                      </div>
+                                      <div>
+                                        <p className="text-xs text-gray-500">Cameras</p>
+                                        <p className="text-sm font-semibold text-gray-900">{profile.totalCameras}</p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-center py-12">
+                        <CameraIcon className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                        <p className="text-gray-600">No detection activity data available</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Bar Chart: Detections by Manager */}
+                  <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-6">Detections Distribution</h3>
+                    
+                    {profiles.length > 0 ? (
+                      <div className="space-y-4">
+                        {profiles
+                          .sort((a, b) => b.totalDetections - a.totalDetections)
+                          .map((profile, index) => {
+                            const totalDetections = profiles.reduce((sum, p) => sum + p.totalDetections, 0);
+                            const percentage = totalDetections > 0 ? (profile.totalDetections / totalDetections) * 100 : 0;
+                            
+                            return (
+                              <div key={profile._id} className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs font-medium text-gray-500 w-8">#{index + 1}</span>
+                                    <span className="text-sm font-medium text-gray-900">{profile.Manager_Id.name}</span>
+                                  </div>
+                                  <div className="flex items-center gap-3">
+                                    <span className="text-sm text-gray-600">{profile.totalDetections.toLocaleString()}</span>
+                                    <span className="text-xs font-semibold text-emerald-600 w-12 text-right">
+                                      {percentage.toFixed(1)}%
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="relative h-6 bg-gray-100 rounded-lg overflow-hidden">
+                                  <motion.div
+                                    initial={{ width: 0 }}
+                                    animate={{ width: `${percentage}%` }}
+                                    transition={{ duration: 0.8, delay: index * 0.05 }}
+                                    className="h-full bg-gradient-to-r from-blue-500 to-cyan-500 flex items-center px-2"
+                                  >
+                                    {percentage > 10 && (
+                                      <span className="text-xs font-medium text-white">
+                                        {profile.totalDetections.toLocaleString()}
+                                      </span>
+                                    )}
+                                  </motion.div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    ) : (
+                      <div className="text-center py-12">
+                        <ChartBarIcon className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                        <p className="text-gray-600">No detection data available</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Pie Chart: Manager Status Distribution */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-6">Manager Status Distribution</h3>
+                      
+                      {profiles.length > 0 ? (
+                        <div className="flex flex-col items-center">
+                          <div className="relative w-48 h-48 mb-6">
+                            <svg viewBox="0 0 100 100" className="transform -rotate-90">
+                              {(() => {
+                                const activeCount = profiles.filter(p => p.Manager_Id.isActive).length;
+                                const inactiveCount = profiles.length - activeCount;
+                                const activePercentage = (activeCount / profiles.length) * 100;
+                                const inactivePercentage = (inactiveCount / profiles.length) * 100;
+                                
+                                const activeAngle = (activePercentage / 100) * 360;
+                                const radius = 40;
+                                const circumference = 2 * Math.PI * radius;
+                                
+                                return (
+                                  <>
+                                    {/* Active segment */}
+                                    <motion.circle
+                                      cx="50"
+                                      cy="50"
+                                      r={radius}
+                                      fill="none"
+                                      stroke="#10b981"
+                                      strokeWidth="20"
+                                      strokeDasharray={`${(activePercentage / 100) * circumference} ${circumference}`}
+                                      initial={{ strokeDasharray: `0 ${circumference}` }}
+                                      animate={{ strokeDasharray: `${(activePercentage / 100) * circumference} ${circumference}` }}
+                                      transition={{ duration: 1, ease: "easeOut" }}
+                                    />
+                                    {/* Inactive segment */}
+                                    <motion.circle
+                                      cx="50"
+                                      cy="50"
+                                      r={radius}
+                                      fill="none"
+                                      stroke="#ef4444"
+                                      strokeWidth="20"
+                                      strokeDasharray={`${(inactivePercentage / 100) * circumference} ${circumference}`}
+                                      strokeDashoffset={`-${(activePercentage / 100) * circumference}`}
+                                      initial={{ strokeDasharray: `0 ${circumference}` }}
+                                      animate={{ strokeDasharray: `${(inactivePercentage / 100) * circumference} ${circumference}` }}
+                                      transition={{ duration: 1, ease: "easeOut", delay: 0.2 }}
+                                    />
+                                  </>
+                                );
+                              })()}
+                            </svg>
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <div className="text-center">
+                                <p className="text-2xl font-bold text-gray-900">{profiles.length}</p>
+                                <p className="text-xs text-gray-500">Total</p>
+                              </div>
+                            </div>
+                          </div>
+                          
+                          <div className="space-y-2 w-full">
+                            <div className="flex items-center justify-between p-3 bg-emerald-50 rounded-lg">
+                              <div className="flex items-center gap-2">
+                                <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
+                                <span className="text-sm font-medium text-gray-900">Active</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-bold text-gray-900">
+                                  {profiles.filter(p => p.Manager_Id.isActive).length}
+                                </span>
+                                <span className="text-xs text-gray-500">
+                                  ({((profiles.filter(p => p.Manager_Id.isActive).length / profiles.length) * 100).toFixed(0)}%)
+                                </span>
+                              </div>
+                            </div>
+                            
+                            <div className="flex items-center justify-between p-3 bg-red-50 rounded-lg">
+                              <div className="flex items-center gap-2">
+                                <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                                <span className="text-sm font-medium text-gray-900">Inactive</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-bold text-gray-900">
+                                  {profiles.filter(p => !p.Manager_Id.isActive).length}
+                                </span>
+                                <span className="text-xs text-gray-500">
+                                  ({((profiles.filter(p => !p.Manager_Id.isActive).length / profiles.length) * 100).toFixed(0)}%)
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
                       ) : (
-                        <UserIcon className="h-6 w-6 text-white" />
+                        <div className="text-center py-12">
+                          <ChartBarIcon className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                          <p className="text-gray-600">No status data available</p>
+                        </div>
                       )}
                     </div>
-                    <div>
-                      <h3 className="font-semibold text-gray-900">{profile.Manager_Id.name}</h3>
-                      <p className="text-sm text-gray-500">{profile.Manager_Id.email}</p>
+
+                    {/* Pie Chart: Performance Score Distribution */}
+                    <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-6">Performance Categories</h3>
+                      
+                      {profiles.length > 0 ? (
+                        <div className="flex flex-col items-center">
+                          <div className="relative w-48 h-48 mb-6">
+                            <svg viewBox="0 0 100 100" className="transform -rotate-90">
+                              {(() => {
+                                const excellent = profiles.filter(p => p.performanceScore >= 80).length;
+                                const good = profiles.filter(p => p.performanceScore >= 60 && p.performanceScore < 80).length;
+                                const average = profiles.filter(p => p.performanceScore >= 40 && p.performanceScore < 60).length;
+                                const poor = profiles.filter(p => p.performanceScore < 40).length;
+                                
+                                const excellentPct = (excellent / profiles.length) * 100;
+                                const goodPct = (good / profiles.length) * 100;
+                                const averagePct = (average / profiles.length) * 100;
+                                const poorPct = (poor / profiles.length) * 100;
+                                
+                                const radius = 40;
+                                const circumference = 2 * Math.PI * radius;
+                                
+                                let offset = 0;
+                                
+                                return (
+                                  <>
+                                    {/* Excellent */}
+                                    {excellent > 0 && (
+                                      <motion.circle
+                                        cx="50"
+                                        cy="50"
+                                        r={radius}
+                                        fill="none"
+                                        stroke="#10b981"
+                                        strokeWidth="20"
+                                        strokeDasharray={`${(excellentPct / 100) * circumference} ${circumference}`}
+                                        strokeDashoffset={`-${offset}`}
+                                        initial={{ strokeDasharray: `0 ${circumference}` }}
+                                        animate={{ strokeDasharray: `${(excellentPct / 100) * circumference} ${circumference}` }}
+                                        transition={{ duration: 1, ease: "easeOut" }}
+                                      />
+                                    )}
+                                    {/* Good */}
+                                    {good > 0 && (
+                                      <motion.circle
+                                        cx="50"
+                                        cy="50"
+                                        r={radius}
+                                        fill="none"
+                                        stroke="#3b82f6"
+                                        strokeWidth="20"
+                                        strokeDasharray={`${(goodPct / 100) * circumference} ${circumference}`}
+                                        strokeDashoffset={`-${(offset += (excellentPct / 100) * circumference)}`}
+                                        initial={{ strokeDasharray: `0 ${circumference}` }}
+                                        animate={{ strokeDasharray: `${(goodPct / 100) * circumference} ${circumference}` }}
+                                        transition={{ duration: 1, ease: "easeOut", delay: 0.2 }}
+                                      />
+                                    )}
+                                    {/* Average */}
+                                    {average > 0 && (
+                                      <motion.circle
+                                        cx="50"
+                                        cy="50"
+                                        r={radius}
+                                        fill="none"
+                                        stroke="#f59e0b"
+                                        strokeWidth="20"
+                                        strokeDasharray={`${(averagePct / 100) * circumference} ${circumference}`}
+                                        strokeDashoffset={`-${(offset += (goodPct / 100) * circumference)}`}
+                                        initial={{ strokeDasharray: `0 ${circumference}` }}
+                                        animate={{ strokeDasharray: `${(averagePct / 100) * circumference} ${circumference}` }}
+                                        transition={{ duration: 1, ease: "easeOut", delay: 0.4 }}
+                                      />
+                                    )}
+                                    {/* Poor */}
+                                    {poor > 0 && (
+                                      <motion.circle
+                                        cx="50"
+                                        cy="50"
+                                        r={radius}
+                                        fill="none"
+                                        stroke="#ef4444"
+                                        strokeWidth="20"
+                                        strokeDasharray={`${(poorPct / 100) * circumference} ${circumference}`}
+                                        strokeDashoffset={`-${(offset += (averagePct / 100) * circumference)}`}
+                                        initial={{ strokeDasharray: `0 ${circumference}` }}
+                                        animate={{ strokeDasharray: `${(poorPct / 100) * circumference} ${circumference}` }}
+                                        transition={{ duration: 1, ease: "easeOut", delay: 0.6 }}
+                                      />
+                                    )}
+                                  </>
+                                );
+                              })()}
+                            </svg>
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <div className="text-center">
+                                <p className="text-2xl font-bold text-gray-900">{profiles.length}</p>
+                                <p className="text-xs text-gray-500">Managers</p>
+                              </div>
+                            </div>
+                          </div>
+                          
+                          <div className="space-y-2 w-full">
+                            <div className="flex items-center justify-between p-2 bg-emerald-50 rounded-lg">
+                              <div className="flex items-center gap-2">
+                                <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
+                                <span className="text-xs font-medium text-gray-900">Excellent (≥80)</span>
+                              </div>
+                              <span className="text-xs font-bold text-gray-900">
+                                {profiles.filter(p => p.performanceScore >= 80).length}
+                              </span>
+                            </div>
+                            
+                            <div className="flex items-center justify-between p-2 bg-blue-50 rounded-lg">
+                              <div className="flex items-center gap-2">
+                                <div className="w-3 h-3 rounded-full bg-blue-500"></div>
+                                <span className="text-xs font-medium text-gray-900">Good (60-79)</span>
+                              </div>
+                              <span className="text-xs font-bold text-gray-900">
+                                {profiles.filter(p => p.performanceScore >= 60 && p.performanceScore < 80).length}
+                              </span>
+                            </div>
+                            
+                            <div className="flex items-center justify-between p-2 bg-yellow-50 rounded-lg">
+                              <div className="flex items-center gap-2">
+                                <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
+                                <span className="text-xs font-medium text-gray-900">Average (40-59)</span>
+                              </div>
+                              <span className="text-xs font-bold text-gray-900">
+                                {profiles.filter(p => p.performanceScore >= 40 && p.performanceScore < 60).length}
+                              </span>
+                            </div>
+                            
+                            <div className="flex items-center justify-between p-2 bg-red-50 rounded-lg">
+                              <div className="flex items-center gap-2">
+                                <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                                <span className="text-xs font-medium text-gray-900">Poor (&lt;40)</span>
+                              </div>
+                              <span className="text-xs font-bold text-gray-900">
+                                {profiles.filter(p => p.performanceScore < 40).length}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-center py-12">
+                          <ChartBarIcon className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                          <p className="text-gray-600">No performance data available</p>
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                    profile.Manager_Id.isActive
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : 'bg-gray-100 text-gray-700'
-                  }`}>
-                    {profile.Manager_Id.isActive ? 'Active' : 'Inactive'}
-                  </span>
-                </div>
 
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                  <div>
-                    <p className="text-xs text-gray-500 mb-1">User ID</p>
-                    <p className="text-sm font-semibold text-gray-900">{profile.Manager_Id.userId}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 mb-1">Performance</p>
-                    <p className="text-sm font-semibold text-gray-900">{profile.performanceScore}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 mb-1">Detections</p>
-                    <p className="text-sm font-semibold text-gray-900">{profile.totalDetections.toLocaleString()}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 mb-1">Properties</p>
-                    <p className="text-sm font-semibold text-gray-900">{profile.totalProperties}</p>
+                  {/* Horizontal Bar Chart: Properties & Cameras */}
+                  <div className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-6">Resources by Manager</h3>
+                    
+                    {profiles.length > 0 ? (
+                      <div className="space-y-6">
+                        {profiles
+                          .sort((a, b) => (b.totalProperties + b.totalCameras) - (a.totalProperties + a.totalCameras))
+                          .map((profile, index) => {
+                            const maxResources = Math.max(...profiles.map(p => p.totalProperties + p.totalCameras));
+                            const propertiesPct = maxResources > 0 ? (profile.totalProperties / maxResources) * 100 : 0;
+                            const camerasPct = maxResources > 0 ? (profile.totalCameras / maxResources) * 100 : 0;
+                            
+                            return (
+                              <div key={profile._id} className="space-y-3">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-sm font-medium text-gray-900">{profile.Manager_Id.name}</span>
+                                  <span className="text-xs text-gray-500">
+                                    {profile.totalProperties + profile.totalCameras} total resources
+                                  </span>
+                                </div>
+                                
+                                <div className="space-y-2">
+                                  <div className="flex items-center gap-3">
+                                    <span className="text-xs text-gray-600 w-20">Properties</span>
+                                    <div className="flex-1 h-6 bg-gray-100 rounded-lg overflow-hidden">
+                                      <motion.div
+                                        initial={{ width: 0 }}
+                                        animate={{ width: `${propertiesPct}%` }}
+                                        transition={{ duration: 0.8, delay: index * 0.05 }}
+                                        className="h-full bg-gradient-to-r from-purple-500 to-pink-500 flex items-center px-2"
+                                      >
+                                        {propertiesPct > 15 && (
+                                          <span className="text-xs font-medium text-white">
+                                            {profile.totalProperties}
+                                          </span>
+                                        )}
+                                      </motion.div>
+                                    </div>
+                                    <span className="text-xs font-semibold text-gray-900 w-8 text-right">
+                                      {profile.totalProperties}
+                                    </span>
+                                  </div>
+                                  
+                                  <div className="flex items-center gap-3">
+                                    <span className="text-xs text-gray-600 w-20">Cameras</span>
+                                    <div className="flex-1 h-6 bg-gray-100 rounded-lg overflow-hidden">
+                                      <motion.div
+                                        initial={{ width: 0 }}
+                                        animate={{ width: `${camerasPct}%` }}
+                                        transition={{ duration: 0.8, delay: index * 0.05 + 0.1 }}
+                                        className="h-full bg-gradient-to-r from-teal-500 to-cyan-500 flex items-center px-2"
+                                      >
+                                        {camerasPct > 15 && (
+                                          <span className="text-xs font-medium text-white">
+                                            {profile.totalCameras}
+                                          </span>
+                                        )}
+                                      </motion.div>
+                                    </div>
+                                    <span className="text-xs font-semibold text-gray-900 w-8 text-right">
+                                      {profile.totalCameras}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    ) : (
+                      <div className="text-center py-12">
+                        <ChartBarIcon className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                        <p className="text-gray-600">No resource data available</p>
+                      </div>
+                    )}
                   </div>
                 </div>
-
-                <div className="flex gap-2 pt-4 border-t border-gray-200">
-                  <button
-                    onClick={() => handleView(profile)}
-                    className="flex-1 px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors flex items-center justify-center gap-2"
-                  >
-                    <EyeIcon className="h-4 w-4" />
-                    <span className="text-sm">View</span>
-                  </button>
-                  <button
-                            onClick={() => handleProfileEdit(profile)}
-                    className="flex-1 px-3 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors flex items-center justify-center gap-2"
-                  >
-                    <PencilIcon className="h-4 w-4" />
-                    <span className="text-sm">Edit</span>
-                  </button>
-                  <button
-                    onClick={() => handleRefresh(profile.Manager_Id._id)}
-                    className="px-3 py-2 bg-emerald-100 text-emerald-700 rounded-lg hover:bg-emerald-200 transition-colors"
-                    title="Refresh Stats"
-                  >
-                    <ArrowPathIcon className="h-4 w-4" />
-                  </button>
-                  <button
-                            onClick={() => handleProfileDelete(profile)}
-                    className="px-3 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors"
-                  >
-                    <TrashIcon className="h-4 w-4" />
-                  </button>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-
-          {filteredProfiles.length === 0 && (
-            <div className="text-center py-12">
-              <UserIcon className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-600">No manager profiles found</p>
-            </div>
-                  )}
-                </>
               )}
             </>
           )}

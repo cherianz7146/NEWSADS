@@ -18,16 +18,18 @@ const GoogleSignInButton: React.FC<Props> = ({ onSuccess, disabled }) => {
 
     const initButton = async () => {
       try {
-        const resp = await apiFetch<{ clientId: string | null }>('/api/auth/google-client-id');
-        const clientId = resp?.data?.clientId;
+        // Use frontend env var first, fall back to backend API
+        let clientId: string | null = import.meta.env.VITE_GOOGLE_CLIENT_ID || null;
+        if (!clientId) {
+          const resp = await apiFetch<{ clientId: string | null }>('/api/auth/google-client-id');
+          clientId = resp?.data?.clientId ?? null;
+        }
         
         if (!clientId) {
           console.log('Google OAuth not configured');
           setStatus('not-configured');
           return;
         }
-
-        // Wait for Google script to load
         let attempts = 0;
         while (!(window as any).google?.accounts?.id && attempts < 20) {
           await new Promise(resolve => setTimeout(resolve, 100));
