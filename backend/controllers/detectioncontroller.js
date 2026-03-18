@@ -6,10 +6,15 @@ async function listDetections(req, res) {
     const { limit = 50 } = req.query;
     let query = {};
     
-    // If user is a manager, show only their detections
-    // If user is an admin, show all detections
+    // If user is a manager, show detections from their plantation OR their own userId
     if (req.user.role === 'manager' || req.user.role === 'user') {
-      query.userId = req.user.id;
+      const user = await User.findById(req.user.id).lean();
+      const conditions = [{ userId: req.user.id }];
+      // Also include detections tagged with their plantation name
+      if (user?.plantation?.name) {
+        conditions.push({ propertyName: user.plantation.name });
+      }
+      query = { $or: conditions };
     }
     
     const items = await Detection.find(query)
@@ -118,21 +123,32 @@ async function createDetection(req, res) {
         await notifyAnimalDetection(user, det.label, confidencePercent);
         
         // Send SMS/WhatsApp alerts based on severity
-        const { sendSmartAlert } = require('../services/twilioservice');
+        const { sendSmartAlert, sendWhatsApp, sendSMS } = require('../services/twilioservice');
         
-        // Send alert to the detecting user (manager)
-        if (user.phone && user.alertPreferences?.enableSMS) {
+        // Always send WhatsApp/SMS to the configured admin phone from .env
+        const adminPhone = process.env.TWILIO_ALERT_PHONE || process.env.TWILIO_PHONE_NUMBER;
+        if (adminPhone) {
+          try {
+            await sendSmartAlert(det, { ...user.toObject(), phone: adminPhone });
+            console.log(`✅ SMS/WhatsApp alert sent to admin phone ${adminPhone}`);
+          } catch (alertErr) {
+            console.error(`Failed to send SMS/WhatsApp to admin phone:`, alertErr.message);
+          }
+        }
+
+        // Also send to the detecting user if they have a phone set
+        if (user.phone && user.phone !== adminPhone) {
           try {
             await sendSmartAlert(det, user);
             console.log(`✅ SMS/WhatsApp alert sent to ${user.name}`);
           } catch (alertErr) {
-            console.error(`Failed to send SMS alert to ${user.name}:`, alertErr);
+            console.error(`Failed to send SMS alert to ${user.name}:`, alertErr.message);
           }
         }
         
         // Also send to all admins with phone numbers
         for (const admin of admins) {
-          if (admin.phone && admin.alertPreferences?.enableSMS) {
+          if (admin.phone && admin.phone !== adminPhone) {
             try {
               await sendSmartAlert(det, admin);
               console.log(`✅ SMS/WhatsApp alert sent to admin ${admin.name}`);

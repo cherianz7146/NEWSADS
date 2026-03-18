@@ -233,6 +233,7 @@ app.use('/api/password', require('./routes/password'));
 app.use('/api/yolo', require('./routes/yolo'));
 app.use('/api/devices', require('./routes/deviceRoutes'));
 app.use('/api/manager-profiles', require('./routes/managerProfile'));
+app.use('/api/esp32', require('./routes/esp32'));
 
 // 404 handler
 app.use((req, res) => {

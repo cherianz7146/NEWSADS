@@ -145,7 +145,7 @@ const AdminNotificationsPage: React.FC = () => {
     { label: 'Total Detections', value: detections.length, icon: BellIcon, color: 'text-blue-600 bg-blue-100' },
     { label: 'High Confidence', value: highConfidenceCount, icon: ExclamationTriangleIcon, color: 'text-red-600 bg-red-100' },
     { label: 'Total Managers', value: managers.length, icon: UserGroupIcon, color: 'text-green-600 bg-green-100' },
-    { label: 'Email Notifications', value: 'Ready', icon: EnvelopeIcon, color: 'text-purple-600 bg-purple-100' },
+    { label: 'Message Notifications', value: 'Ready', icon: EnvelopeIcon, color: 'text-purple-600 bg-purple-100' },
   ];
 
   return (
@@ -187,7 +187,7 @@ const AdminNotificationsPage: React.FC = () => {
           className="px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors font-medium flex items-center gap-2"
         >
           <EnvelopeIcon className="h-5 w-5" />
-          Send Email to Managers
+          Send Message to Managers
         </button>
       </div>
 
@@ -221,7 +221,7 @@ const AdminNotificationsPage: React.FC = () => {
                   </div>
 
                   <p className="text-gray-600 mb-3">
-                    A {detection.label} has been detected. Email notifications have been sent to relevant managers.
+                    A {detection.label} has been detected. Notifications have been sent to relevant managers.
                   </p>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
@@ -299,7 +299,7 @@ const AdminNotificationsPage: React.FC = () => {
             animate={{ opacity: 1, scale: 1 }}
             className="bg-white rounded-2xl p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto"
           >
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">Send Email Notification</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-6">Send Message</h2>
 
             {emailError && (
               <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
@@ -363,7 +363,7 @@ const AdminNotificationsPage: React.FC = () => {
                 value={emailSubject}
                 onChange={(e) => setEmailSubject(e.target.value)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                placeholder="Enter email subject"
+                placeholder="Enter message subject"
               />
             </div>
 
@@ -400,7 +400,7 @@ const AdminNotificationsPage: React.FC = () => {
                 className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors font-medium flex items-center gap-2 disabled:opacity-50"
               >
                 <PaperAirplaneIcon className="h-5 w-5" />
-                {sendingEmail ? 'Sending...' : 'Send Email'}
+                {sendingEmail ? 'Sending...' : 'Send Message'}
               </button>
             </div>
           </motion.div>

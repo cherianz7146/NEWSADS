@@ -301,7 +301,7 @@ const CameraDetectionPage: React.FC = () => {
     }
   };
 
-  // Function to activate ESP32 buzzer
+  // Function to activate ESP32 buzzer (via backend proxy)
   const activateEsp32Buzzer = async (animal: string, confidence: number) => {
     const now = Date.now();
     // Prevent buzzer spam - only activate once every 10 seconds
@@ -313,33 +313,18 @@ const CameraDetectionPage: React.FC = () => {
     try {
       setBuzzerStatus('Activating buzzer...');
       
-      const response = await fetch(`http://${esp32Ip}/buzzer`, {
+      const response = await apiFetch<any>('/api/esp32/buzzer', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          confidence: confidence,
-          animal: animal
-        })
+        body: { ip: esp32Ip, confidence, animal }
       });
 
-      if (response.ok) {
-        const result = await response.json();
-        setBuzzerStatus(`🚨 Buzzer activated! ${animal} detected (${confidence.toFixed(1)}%)`);
-        setLastBuzzerActivation(now);
-        console.log('ESP32 buzzer activated:', result);
-        
-        // Clear status after 5 seconds
-        setTimeout(() => setBuzzerStatus(''), 5000);
-      } else {
-        throw new Error(`HTTP ${response.status}`);
-      }
+      setBuzzerStatus(`🚨 Buzzer activated! ${animal} detected (${confidence.toFixed(1)}%)`);
+      setLastBuzzerActivation(now);
+      console.log('ESP32 buzzer activated:', response.data);
+      setTimeout(() => setBuzzerStatus(''), 5000);
     } catch (error: any) {
       console.error('Failed to activate ESP32 buzzer:', error);
       setBuzzerStatus(`❌ Buzzer activation failed: ${error.message}`);
-      
-      // Clear error status after 5 seconds
       setTimeout(() => setBuzzerStatus(''), 5000);
     }
   };
@@ -349,28 +334,17 @@ const CameraDetectionPage: React.FC = () => {
     await activateEsp32Buzzer('test', 85);
   };
 
-  // Test ESP32 connection
+  // Test ESP32 connection (via backend proxy)
   const testConnection = async () => {
     try {
       setBuzzerStatus('Testing connection...');
-      const response = await fetch(`http://${esp32Ip}/status`, {
-        method: 'GET',
-        timeout: 3000
-      });
-      
-      if (response.ok) {
-        const result = await response.json();
-        setBuzzerStatus(`✅ Connected to ${result.device || 'ESP32'}`);
-        console.log('ESP32 connection test successful:', result);
-      } else {
-        throw new Error(`HTTP ${response.status}`);
-      }
+      const response = await apiFetch<any>(`/api/esp32/status?ip=${encodeURIComponent(esp32Ip)}`);
+      setBuzzerStatus(`✅ Connected to ${response.data.device || 'ESP32'}`);
+      console.log('ESP32 connection test successful:', response.data);
     } catch (error: any) {
       setBuzzerStatus(`❌ Connection failed: ${error.message}`);
       console.error('ESP32 connection test failed:', error);
     }
-    
-    // Clear status after 3 seconds
     setTimeout(() => setBuzzerStatus(''), 3000);
   };
 
